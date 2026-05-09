@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz — Disques & LVM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0e0e12;--surface:#16161d;--surface2:#1e1e28;
+    --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+    --text:#f0eeff;--muted:#7e7a9a;
+    --accent:#7c6af7;--accent-lt:#a99bff;
+    --teal:#3dd6a3;--teal-lt:#b6f5e0;
+    --red:#f26b6b;--red-lt:#ffd0d0;
+    --amber:#f5c842;--amber-lt:#fff0b3;
+    --mono:'Space Mono',monospace;--sans:'DM Sans',sans-serif;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:2rem 1rem 4rem}
+  body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 40% at 80% 10%,rgba(124,106,247,0.12) 0%,transparent 60%),radial-gradient(ellipse 40% 30% at 10% 80%,rgba(61,214,163,0.08) 0%,transparent 60%);pointer-events:none;z-index:0}
+  .wrap{width:100%;max-width:660px;position:relative;z-index:1}
+  .header{text-align:center;margin-bottom:2.5rem}
+  .header-tag{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-lt);background:rgba(124,106,247,0.12);border:1px solid rgba(124,106,247,0.25);padding:4px 12px;border-radius:20px;margin-bottom:1rem}
+  .header h1{font-size:2.2rem;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin-bottom:.5rem}
+  .header h1 span{color:var(--accent-lt)}
+  .header p{font-size:.9rem;color:var(--muted);line-height:1.6}
+  .progress-wrap{margin-bottom:1.5rem}
+  .progress-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:.5rem;font-family:var(--mono)}
+  .progress-bar{height:3px;background:var(--surface2);border-radius:2px;overflow:hidden}
+  .progress-fill{height:100%;background:var(--accent);border-radius:2px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+  .card{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:1.75rem;animation:slideUp .3s ease}
+  @keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  .cat-badge{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:3px 10px;border-radius:20px;margin-bottom:1rem}
+  .cat-HDD{background:rgba(245,200,66,.1);color:var(--amber);border:1px solid rgba(245,200,66,.2)}
+  .cat-SSD{background:rgba(124,106,247,.1);color:var(--accent-lt);border:1px solid rgba(124,106,247,.25)}
+  .cat-Filesystem{background:rgba(61,214,163,.1);color:var(--teal);border:1px solid rgba(61,214,163,.2)}
+  .cat-Montage{background:rgba(242,107,107,.1);color:var(--red);border:1px solid rgba(242,107,107,.2)}
+  .cat-LVM{background:rgba(169,155,255,.1);color:#c4b9ff;border:1px solid rgba(169,155,255,.2)}
+  .question{font-size:1rem;font-weight:500;line-height:1.6;margin-bottom:1.5rem;color:var(--text)}
+  .question code{font-family:var(--mono);font-size:.88rem;background:rgba(124,106,247,.15);color:var(--accent-lt);padding:2px 7px;border-radius:5px}
+  .options{display:flex;flex-direction:column;gap:8px}
+  .opt{width:100%;text-align:left;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;font-size:.88rem;color:var(--text);cursor:pointer;transition:border-color .15s,background .15s,transform .1s;font-family:var(--sans);line-height:1.5}
+  .opt code{font-family:var(--mono);font-size:.83rem;background:rgba(255,255,255,.07);padding:1px 5px;border-radius:4px}
+  .opt:hover:not(:disabled){border-color:var(--accent);background:rgba(124,106,247,.08)}
+  .opt:active:not(:disabled){transform:scale(0.99)}
+  .opt:disabled{cursor:default}
+  .opt.correct{background:rgba(61,214,163,.1);border-color:var(--teal);color:var(--teal-lt)}
+  .opt.wrong{background:rgba(242,107,107,.1);border-color:var(--red);color:var(--red-lt)}
+  .feedback{margin-top:1rem;padding:12px 16px;border-radius:10px;font-size:.85rem;line-height:1.6;animation:fadeIn .25s ease}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .feedback.ok{background:rgba(61,214,163,.1);border:1px solid rgba(61,214,163,.25);color:var(--teal-lt)}
+  .feedback.ko{background:rgba(242,107,107,.1);border:1px solid rgba(242,107,107,.25);color:var(--red-lt)}
+  .feedback strong{font-weight:600;display:block;margin-bottom:3px}
+  .feedback code{font-family:var(--mono);font-size:.82rem;background:rgba(255,255,255,.1);padding:1px 5px;border-radius:4px}
+  .next-btn{width:100%;margin-top:1rem;padding:12px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-size:.9rem;font-weight:600;cursor:pointer;font-family:var(--sans);transition:opacity .15s,transform .1s;letter-spacing:.01em}
+  .next-btn:hover{opacity:.88}
+  .next-btn:active{transform:scale(.99)}
+  /* Score */
+  .score-header{text-align:center;margin-bottom:2rem}
+  .score-big{font-family:var(--mono);font-size:4.5rem;font-weight:700;line-height:1;margin-bottom:.25rem}
+  .score-sub{font-size:.9rem;color:var(--muted)}
+  .mention{display:inline-block;margin-top:.75rem;padding:6px 18px;border-radius:20px;font-size:.85rem;font-weight:600;letter-spacing:.02em}
+  .mention.gold{background:rgba(245,200,66,.15);color:var(--amber);border:1px solid rgba(245,200,66,.3)}
+  .mention.silver{background:rgba(124,106,247,.15);color:var(--accent-lt);border:1px solid rgba(124,106,247,.3)}
+  .mention.pass{background:rgba(61,214,163,.12);color:var(--teal);border:1px solid rgba(61,214,163,.25)}
+  .mention.fail{background:rgba(242,107,107,.12);color:var(--red);border:1px solid rgba(242,107,107,.25)}
+  .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1.5rem}
+  .stat{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:1rem;text-align:center}
+  .stat-val{font-family:var(--mono);font-size:1.6rem;font-weight:700}
+  .stat-lbl{font-size:11px;color:var(--muted);margin-top:3px}
+  .cat-section{margin-bottom:1.5rem}
+  .cat-section h3{font-size:.8rem;font-family:var(--mono);color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.75rem}
+  .cat-row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--surface2);border-radius:10px;margin-bottom:6px;font-size:.85rem}
+  .cat-row-name{color:var(--text);font-weight:500}
+  .cat-row-right{display:flex;align-items:center;gap:10px}
+  .cat-row-score{font-family:var(--mono);font-size:.82rem}
+  .bar-mini{width:80px;height:4px;background:var(--border2);border-radius:2px;overflow:hidden}
+  .bar-mini-fill{height:100%;border-radius:2px;transition:width .6s ease}
+  .start-btn{width:100%;padding:14px;background:var(--accent);color:#fff;border:none;border-radius:12px;font-size:1rem;font-weight:600;cursor:pointer;font-family:var(--sans);letter-spacing:.01em;transition:opacity .15s,transform .1s}
+  .start-btn:hover{opacity:.88}
+  .intro-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:1.5rem 0}
+  .intro-item{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:.82rem}
+  .intro-item strong{display:block;font-size:.78rem;font-family:var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}
+  @media(max-width:480px){.header h1{font-size:1.6rem}.score-big{font-size:3rem}.bar-mini{width:50px}.intro-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="header-tag">ESP Dakar · Linux</div>
+    <h1>Quiz <span>Disques & LVM</span></h1>
+    <p>HDD · SSD · Filesystems · Montage · LVM — 50 questions</p>
+  </div>
+  <div id="app"></div>
+</div>
+<script>
+const QS=[
+  /* ══════════ HDD — 10 questions ══════════ */
+  {cat:"HDD",q:"Quelle est l'unité minimale adressable sur un disque dur ?",opts:["Un cylindre","Un secteur","Une piste","Un cluster"],a:1,exp:"Le secteur est l'unité minimale — intersection d'une piste et d'un angle radial. Taille typique : 512 B ou 4 096 B (Advanced Format)."},
+  {cat:"HDD",q:"Qu'est-ce que le <em>seek time</em> ?",opts:["Le temps pour qu'un plateau fasse un tour complet","Le temps de déplacement du bras vers la bonne piste","Le temps de transfert d'un secteur","Le temps de démarrage du moteur"],a:1,exp:"Le seek time (~8 ms) est le délai de déplacement mécanique du bras. C'est la principale source de lenteur d'un HDD."},
+  {cat:"HDD",q:"À quelle distance la tête de lecture vole-t-elle au-dessus du plateau ?",opts:["5 millimètres","0,5 millimètre","5 nanomètres","50 micromètres"],a:2,exp:"La tête vole à ~5 nm — 1 000× plus fin qu'un cheveu. Un grain de poussière peut provoquer un head crash fatal."},
+  {cat:"HDD",q:"Un cylindre regroupe :",opts:["Tous les secteurs d'une même piste","La même piste sur tous les plateaux empilés","Toutes les pistes d'un même plateau","L'ensemble des blocs d'un fichier"],a:1,exp:"Cylindre = même piste sur tous les plateaux. Lire un cylindre entier ne nécessite aucun déplacement de bras supplémentaire."},
+  {cat:"HDD",q:"Quelle est la vitesse de rotation typique d'un HDD serveur ?",opts:["4 200 tr/min","5 400 tr/min","7 200 tr/min","15 000 tr/min"],a:2,exp:"7 200 tr/min est le standard grand public/serveur. Les disques 15 000 tr/min (SAS) existent mais sont rares et chers."},
+  {cat:"HDD",q:"La latence rotationnelle correspond à :",opts:["Le temps de lecture d'un secteur","L'attente que le bon secteur passe sous la tête","Le temps de déplacement du bras","Le délai de mise en cache"],a:1,exp:"Latence rotationnelle = demi-tour moyen à 7 200 tr/min ≈ 4 ms. S'ajoute au seek time pour donner le temps d'accès total."},
+  {cat:"HDD",q:"Quelle commande Linux lit les informations SMART d'un disque dur ?",opts:["hdparm -I /dev/sda","smartctl -a /dev/sda","fdisk -l /dev/sda","lsblk --smart /dev/sda"],a:1,exp:"<code>smartctl -a /dev/sda</code> (paquet smartmontools) affiche l'état de santé SMART : secteurs réalloués, heures de fonctionnement, température..."},
+  {cat:"HDD",q:"Quelle commande affiche la vitesse de lecture séquentielle d'un disque ?",opts:["dd if=/dev/sda of=/dev/null bs=1M count=1024 status=progress","hdparm -t /dev/sda","lsblk -o NAME,ROTA","cat /proc/diskstats"],a:1,exp:"<code>hdparm -t /dev/sda</code> effectue un test de lecture directe (bypass cache) et affiche le débit en Mo/s."},
+  {cat:"HDD",q:"Quelle valeur du champ ROTA dans lsblk indique un disque rotatif (HDD) ?",opts:["0","1","2","N/A"],a:1,exp:"<code>lsblk -o NAME,ROTA</code> : ROTA=1 = disque rotatif (HDD), ROTA=0 = SSD. Utile pour configurer les schedulers I/O."},
+  {cat:"HDD",q:"Quel scheduler I/O est recommandé pour les HDD sous Linux ?",opts:["none","mq-deadline","bfq","kyber"],a:2,exp:"BFQ (Budget Fair Queueing) est recommandé pour les HDD : il optimise la répartition des accès et réduit la latence des applications interactives."},
+
+  /* ══════════ SSD — 10 questions ══════════ */
+  {cat:"SSD",q:"Quel composant du SSD gère le wear leveling ?",opts:["Le cache DRAM","L'ECC","Le contrôleur (FTL)","La NAND SLC"],a:2,exp:"Le contrôleur embarque la Flash Translation Layer (FTL) qui répartit les écritures équitablement sur toutes les cellules pour égaliser l'usure."},
+  {cat:"SSD",q:"Que fait concrètement la Flash Translation Layer (FTL) ?",opts:["Elle formate la NAND au premier démarrage","Elle traduit les adresses logiques en adresses physiques NAND","Elle gère l'alimentation des puces","Elle compresse les données à l'écriture"],a:1,exp:"La FTL fait le mapping logique→physique, le wear leveling et le garbage collection. Sans elle, l'OS ne pourrait pas utiliser la NAND."},
+  {cat:"SSD",q:"Pourquoi ne peut-on pas réécrire directement sur une cellule NAND occupée ?",opts:["Pour des raisons de sécurité","La NAND doit être effacée d'abord, et l'effacement se fait par blocs entiers","La cellule est verrouillée par l'OS","Le contrôleur interdit les écritures directes"],a:1,exp:"La NAND exige un effacement avant réécriture, et l'effacement se fait par blocs de 128 Ko minimum. Le garbage collection gère ça en arrière-plan."},
+  {cat:"SSD",q:"Quelle interface SSD offre les meilleures performances ?",opts:["SATA III 2,5 pouces","M.2 SATA","M.2 NVMe PCIe 4.0","IDE"],a:2,exp:"M.2 NVMe PCIe 4.0 atteint 5 000–7 000 Mo/s. SATA III est plafonné à ~600 Mo/s quelle que soit la forme du connecteur."},
+  {cat:"SSD",q:"Quelle commande permet de vérifier l'usure (TBW) d'un SSD ?",opts:["lsblk -f","smartctl -a /dev/sda","hdparm -t /dev/sda","nvme smart-log /dev/nvme0"],a:3,exp:"<code>nvme smart-log /dev/nvme0</code> affiche les données SMART NVMe dont le compteur Data Units Written — à comparer au TBW garanti par le fabricant."},
+  {cat:"SSD",q:"Quelle commande Linux envoie un TRIM au SSD pour libérer les blocs effacés ?",opts:["fsck /dev/sda1","fstrim -v /","tune2fs -T /dev/sda1","blkdiscard /dev/sda"],a:1,exp:"<code>fstrim -v /</code> envoie une commande TRIM au SSD pour qu'il efface les blocs libres. À automatiser via systemd-fstrim.timer."},
+  {cat:"SSD",q:"Quelle type de cellule NAND offre la meilleure endurance ?",opts:["QLC (4 bits/cellule)","TLC (3 bits/cellule)","MLC (2 bits/cellule)","SLC (1 bit/cellule)"],a:3,exp:"SLC (1 bit/cellule) supporte ~100 000 cycles d'écriture. QLC (4 bits) n'en supporte que ~1 000. Moins de bits = moins de niveaux de tension = moins d'usure."},
+  {cat:"SSD",q:"Quelle valeur du champ ROTA dans <code>lsblk</code> indique un SSD ?",opts:["0","1","2","SSD"],a:0,exp:"ROTA=0 = non rotatif = SSD. ROTA=1 = HDD. Permet de configurer automatiquement le scheduler I/O approprié."},
+  {cat:"SSD",q:"Quel scheduler I/O est recommandé pour les SSD NVMe sous Linux ?",opts:["cfq","bfq","deadline","none"],a:3,exp:"<code>none</code> (ou <code>mq-deadline</code> pour les SSD SATA) est recommandé pour les NVMe : ils ont leur propre file d'attente interne très efficace."},
+  {cat:"SSD",q:"Que fait la commande <code>blkdiscard /dev/sdb</code> ?",opts:["Diagnostique les blocs défectueux","Efface tous les blocs du SSD en envoyant un TRIM massif","Redimensionne le SSD","Affiche la carte des blocs"],a:1,exp:"<code>blkdiscard</code> envoie une commande TRIM/UNMAP sur tout le disque, signalant au SSD que tous les blocs sont libres. Utile avant de recycler un disque."},
+
+  /* ══════════ Filesystem — 10 questions ══════════ */
+  {cat:"Filesystem",q:"Quelle commande crée un filesystem ext4 sur <code>/dev/sdb1</code> ?",opts:["format /dev/sdb1 ext4","mkfs.ext4 /dev/sdb1","fdisk -f ext4 /dev/sdb1","newfs /dev/sdb1"],a:1,exp:"<code>mkfs.ext4 /dev/sdb1</code> écrit la structure ext4 : superbloc, table d'inodes, groupes de blocs, bitmaps."},
+  {cat:"Filesystem",q:"Qu'est-ce qu'un inode ?",opts:["Un bloc de données utilisateur","Un enregistrement stockant les métadonnées d'un fichier","Le secteur de démarrage du disque","Un type de filesystem journalisé"],a:1,exp:"Chaque fichier a un inode contenant ses métadonnées : taille, droits, dates, propriétaire, et pointeurs vers ses blocs de données. Pas le nom du fichier."},
+  {cat:"Filesystem",q:"Quel filesystem Linux ne peut PAS être réduit (shrink) ?",opts:["ext4","Btrfs","XFS","ext3"],a:2,exp:"XFS ne supporte pas la réduction de taille — seul l'agrandissement est possible via <code>xfs_growfs</code>."},
+  {cat:"Filesystem",q:"Quel mécanisme Btrfs utilise pour garantir l'intégrité des données ?",opts:["Journalisation classique","Copy-on-Write (CoW)","RAID matériel","Checksum CRC32 uniquement"],a:1,exp:"Btrfs utilise le Copy-on-Write : au lieu d'écraser, il écrit la nouvelle version ailleurs et redirige le pointeur — l'ancienne version reste intacte jusqu'à confirmation."},
+  {cat:"Filesystem",q:"Quelle commande vérifie et répare un filesystem ext4 ?",opts:["tune2fs -c /dev/sdb1","fsck.ext4 /dev/sdb1","mkfs.ext4 -r /dev/sdb1","e2fsck -p /dev/sdb1"],a:3,exp:"<code>e2fsck -p /dev/sdb1</code> (ou <code>fsck.ext4</code>) vérifie et répare automatiquement. La partition doit être démontée. <code>-p</code> = réparer sans demander."},
+  {cat:"Filesystem",q:"Quelle commande affiche les informations internes d'un filesystem ext4 (UUID, nb d'inodes, taille des blocs) ?",opts:["lsblk -f /dev/sdb1","tune2fs -l /dev/sdb1","blkid /dev/sdb1","dumpe2fs -h /dev/sdb1"],a:1,exp:"<code>tune2fs -l /dev/sdb1</code> affiche le superbloc complet : UUID, taille des blocs, nb d'inodes libres, date du dernier fsck, options de montage..."},
+  {cat:"Filesystem",q:"Quelle commande redimensionne un filesystem ext4 après un <code>lvextend</code> ?",opts:["fsck /dev/vg0/lv_home","e2fsck /dev/vg0/lv_home","resize2fs /dev/vg0/lv_home","tune2fs -L /dev/vg0/lv_home"],a:2,exp:"<code>resize2fs /dev/vg0/lv_home</code> redimensionne le FS ext4 pour occuper tout l'espace du LV agrandi. Peut se faire à chaud sur ext4."},
+  {cat:"Filesystem",q:"Quelle commande agrandit un filesystem XFS à chaud ?",opts:["resize2fs /data","xfs_repair /data","xfs_growfs /data","xfs_admin -S /data"],a:2,exp:"<code>xfs_growfs /data</code> agrandit le FS XFS en ligne (à chaud), en utilisant tout l'espace disponible sur le device. On passe le point de montage, pas le device."},
+  {cat:"Filesystem",q:"Quelle commande crée un fichier de swap et l'active ?",opts:["mkswap /swapfile && swapon /swapfile","mkfs.swap /swapfile && mount /swapfile","format /swapfile swap && swapon /swapfile","dd /swapfile && swapon /swapfile"],a:0,exp:"<code>mkswap /swapfile</code> prépare le fichier/partition, puis <code>swapon /swapfile</code> l'active. Ajouter dans /etc/fstab pour la persistance."},
+  {cat:"Filesystem",q:"Quelle commande affiche l'espace disque utilisé par répertoire, de façon récursive ?",opts:["df -h /","du -sh /*","ls -lh /","lsblk -o SIZE"],a:1,exp:"<code>du -sh /*</code> affiche la taille de chaque répertoire à la racine. <code>-s</code> = résumé par dossier, <code>-h</code> = taille lisible. <code>du -sh * | sort -h</code> pour trier."},
+
+  /* ══════════ Montage — 10 questions ══════════ */
+  {cat:"Montage",q:"Quelle commande monte <code>/dev/sdb1</code> sur <code>/data</code> ?",opts:["mount /dev/sdb1 /data","attach /dev/sdb1 /data","link /dev/sdb1 /data","open /dev/sdb1 /data"],a:0,exp:"<code>mount /dev/sdb1 /data</code> accroche la partition sur le répertoire /data immédiatement. Le répertoire doit exister au préalable."},
+  {cat:"Montage",q:"Quelle commande monte toutes les partitions listées dans <code>/etc/fstab</code> ?",opts:["mount --all","mount -a","mount /etc/fstab","fstab --mount"],a:1,exp:"<code>mount -a</code> lit /etc/fstab et monte tout ce qui n'est pas encore monté. Idéal pour tester une nouvelle entrée sans redémarrer."},
+  {cat:"Montage",q:"Dans <code>/etc/fstab</code>, que signifie la valeur <code>2</code> dans le champ pass ?",opts:["Monter en deuxième priorité","Vérifier le FS au boot après la partition racine","Monter en lecture seule","Chiffrer le volume"],a:1,exp:"Pass : 0=jamais fsck, 1=vérifier en premier (racine), 2=vérifier ensuite (autres partitions). Permet au boot de réparer les FS dans le bon ordre."},
+  {cat:"Montage",q:"Quelle commande démonte la partition montée sur <code>/data</code> ?",opts:["unmount /data","umount /data","detach /data","mount -u /data"],a:1,exp:"<code>umount /data</code> (sans 'n') démonte la partition. Échoue si des processus utilisent encore le point de montage."},
+  {cat:"Montage",q:"Quelle commande liste les processus qui bloquent un <code>umount</code> ?",opts:["ps aux | grep /data","lsof /data","netstat /data","fuser -m /data"],a:3,exp:"<code>fuser -m /data</code> liste les PID utilisant ce mountpoint. <code>lsof /data</code> fonctionne aussi. <code>fuser -km /data</code> les tue directement (prudence !)."},
+  {cat:"Montage",q:"Quelle option de montage rend une partition accessible en lecture seule ?",opts:["mount -o ro /dev/sdb1 /data","mount -r /dev/sdb1 /data","mount --readonly /dev/sdb1 /data","mount -o read /dev/sdb1 /data"],a:0,exp:"<code>mount -o ro</code> monte en lecture seule. Dans fstab, l'option s'écrit aussi <code>ro</code>. L'opposé est <code>rw</code> (lecture-écriture, défaut)."},
+  {cat:"Montage",q:"Comment monter un filesystem par son UUID plutôt que par son nom de device ?",opts:["mount /dev/disk/by-uuid/... /data","mount UUID=xxx /data","mount -U xxx /data","Toutes ces méthodes fonctionnent"],a:3,exp:"Toutes fonctionnent. Dans fstab on préfère <code>UUID=xxx</code> car les noms /dev/sdX peuvent changer après un reboot ou un changement de câble."},
+  {cat:"Montage",q:"Quelle commande affiche tous les filesystems actuellement montés avec leurs options ?",opts:["lsblk -f","cat /proc/mounts","mount (sans argument)","Toutes ces commandes"],a:3,exp:"<code>mount</code> sans argument, <code>cat /proc/mounts</code> et <code>findmnt</code> affichent tous les mountpoints actifs. <code>findmnt</code> est le plus lisible."},
+  {cat:"Montage",q:"Quelle commande relit <code>/etc/fstab</code> et remonte une partition avec les nouvelles options ?",opts:["mount -a","mount -o remount /data","umount /data && mount /data","systemctl restart mounts"],a:1,exp:"<code>mount -o remount /data</code> relit les options fstab et les applique sans démonter. Utile pour passer de <code>ro</code> à <code>rw</code> par exemple."},
+  {cat:"Montage",q:"Quelle commande affiche la liste des disques, partitions, filesystems et points de montage sous forme d'arbre ?",opts:["fdisk -l","df -h","lsblk -f","blkid"],a:2,exp:"<code>lsblk -f</code> affiche l'arborescence complète : device → partitions → LVM → FS + UUID + point de montage. Vue la plus claire pour un diagnostic rapide."},
+
+  /* ══════════ LVM — 10 questions ══════════ */
+  {cat:"LVM",q:"Que fait <code>pvcreate /dev/sdb1</code> ?",opts:["Formate la partition en ext4","Crée un Volume Group","Initialise la partition comme Physical Volume en écrivant l'en-tête LVM","Crée un Logical Volume de 1 Go"],a:2,exp:"<code>pvcreate</code> écrit l'en-tête LVM sur la partition. Après ça, LVM la reconnaît et peut l'intégrer à un Volume Group."},
+  {cat:"LVM",q:"Quelle est la taille par défaut d'un Physical Extent (PE) dans LVM ?",opts:["1 Mo","4 Mo","16 Mo","64 Mo"],a:1,exp:"Un PE fait 4 Mo par défaut. C'est l'unité atomique que LVM alloue aux LV. On peut changer cette valeur à la création du VG avec <code>-s</code>."},
+  {cat:"LVM",q:"Quelle commande ajoute le disque <code>/dev/sdc</code> à un VG existant <code>vg0</code> ?",opts:["vgcreate vg0 /dev/sdc","vgextend vg0 /dev/sdc","lvcreate vg0 /dev/sdc","pvextend vg0 /dev/sdc"],a:1,exp:"<code>vgextend vg0 /dev/sdc</code> ajoute le PV au pool vg0. L'espace disponible augmente immédiatement."},
+  {cat:"LVM",q:"Quelle commande crée un LV de 20 Go nommé <code>lv_home</code> dans <code>vg0</code> ?",opts:["lvcreate -s 20G -n lv_home vg0","lvcreate -L 20G -n lv_home vg0","lvmake -L 20G lv_home vg0","vgcreate -L 20G lv_home vg0"],a:1,exp:"<code>lvcreate -L 20G -n lv_home vg0</code> : <code>-L</code> = taille absolue, <code>-l</code> = en nombre de PE ou pourcentage. Le LV sera sous /dev/vg0/lv_home."},
+  {cat:"LVM",q:"Après <code>lvextend</code>, quelle commande est nécessaire pour qu'ext4 utilise le nouvel espace ?",opts:["fsck /dev/vg0/lv_home","e2fsck /dev/vg0/lv_home","resize2fs /dev/vg0/lv_home","tune2fs /dev/vg0/lv_home"],a:2,exp:"<code>lvextend</code> agrandit le LV côté LVM. <code>resize2fs</code> est ensuite nécessaire pour que le filesystem ext4 occupe tout l'espace. Peut se faire à chaud."},
+  {cat:"LVM",q:"Quelle commande crée un snapshot du LV <code>lv_home</code> ?",opts:["lvcreate -L 5G -s -n snap /dev/vg0/lv_home","lvsnap -n snap /dev/vg0/lv_home","cp /dev/vg0/lv_home /dev/vg0/snap","lvcreate --backup lv_home"],a:0,exp:"<code>lvcreate -s</code> crée un snapshot. La taille indiquée stocke les blocs modifiés depuis la capture (Copy-on-Write). Utile avant une mise à jour risquée."},
+  {cat:"LVM",q:"Quelle est la bonne séquence pour agrandir <code>/home</code> avec un nouveau disque, sans perte de données ?",opts:["lvextend → resize2fs → vgextend","pvcreate → vgextend → lvextend → resize2fs","vgcreate → lvcreate → mkfs","fdisk → mkfs → mount"],a:1,exp:"Ordre : <code>pvcreate</code> (déclarer), <code>vgextend</code> (ajouter au pool), <code>lvextend</code> (agrandir le volume logique), <code>resize2fs</code> (étendre le FS)."},
+  {cat:"LVM",q:"Quelle commande déplace les données d'un PV vers d'autres PV du même VG avant de le retirer ?",opts:["pvreduce /dev/sdb1","pvmove /dev/sdb1","vgreduce /dev/sdb1","lvmove /dev/sdb1"],a:1,exp:"<code>pvmove /dev/sdb1</code> migre tous les PE occupés vers d'autres PV du VG. Indispensable avant <code>vgreduce</code> pour retirer un disque proprement."},
+  {cat:"LVM",q:"Quelle commande affiche un résumé de tous les Logical Volumes ?",opts:["pvs","vgs","lvs","lvm list"],a:2,exp:"<code>lvs</code> affiche nom, VG associé, attributs, taille et chemin de chaque LV. <code>lvdisplay</code> donne le détail complet d'un LV spécifique."},
+  {cat:"LVM",q:"Quelle ligne de commande crée un LV avec tout l'espace libre du VG <code>vg0</code> ?",opts:["lvcreate -L 100% -n lv_data vg0","lvcreate -l 100%FREE -n lv_data vg0","lvcreate -l 100%VG -n lv_data vg0","lvcreate --full -n lv_data vg0"],a:1,exp:"<code>-l 100%FREE</code> alloue tout l'espace libre. <code>-l 100%VG</code> allouerait 100% du VG total (impossible si déjà utilisé). La syntaxe <code>-l</code> accepte des PE ou des %."},
+];
+
+const CATS=[...new Set(QS.map(q=>q.cat))];
+let cur=0,score=0,answered=false;
+let catStats={};
+CATS.forEach(c=>{catStats[c]={ok:0,total:0}});
+QS.forEach(q=>catStats[q.cat].total++);
+
+function pct(v,t){return t?Math.round(v/t*100):0}
+function catColor(p){return p>=70?'var(--teal)':p>=50?'var(--amber)':'var(--red)'}
+function mentionInfo(p){
+  if(p>=90)return{cls:'gold',txt:'Excellent — Maîtrise complète'};
+  if(p>=70)return{cls:'silver',txt:'Bien — Bonne maîtrise globale'};
+  if(p>=50)return{cls:'pass',txt:'Assez bien — Quelques lacunes'};
+  return{cls:'fail',txt:'À revoir — Reprends le cours'};
+}
+
+const app=document.getElementById('app');
+
+function renderIntro(){
+  const cats=CATS.map(c=>`<div class="intro-item"><strong>${c}</strong>10 questions</div>`).join('');
+  app.innerHTML=`<div class="card">
+    <p style="font-size:.9rem;color:var(--muted);line-height:1.7;margin-bottom:1.25rem">
+      50 questions couvrant HDD, SSD, systèmes de fichiers, montage et LVM — avec les commandes essentielles.
+      Feedback immédiat après chaque réponse.
+    </p>
+    <div class="intro-grid">${cats}</div>
+    <button class="start-btn" onclick="startQuiz()">Commencer le quiz →</button>
+  </div>`;
+}
+
+function startQuiz(){renderQ();}
+
+function renderQ(){
+  if(cur>=QS.length){renderScore();return;}
+  const q=QS[cur];
+  const prog=Math.round((cur/QS.length)*100);
+  app.innerHTML=`
+    <div class="progress-wrap">
+      <div class="progress-meta"><span>${cur+1} / ${QS.length}</span><span>${prog}%</span></div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${prog}%"></div></div>
+    </div>
+    <div class="card">
+      <span class="cat-badge cat-${q.cat.replace(/\s/g,'')}">${q.cat}</span>
+      <div class="question">${q.q}</div>
+      <div class="options">
+        ${q.opts.map((o,i)=>`<button class="opt" id="opt${i}" onclick="answer(${i})">${o}</button>`).join('')}
+      </div>
+      <div id="fb"></div>
+    </div>`;
+}
+
+function answer(i){
+  if(answered)return;
+  answered=true;
+  const q=QS[cur];
+  document.querySelectorAll('.opt').forEach(b=>b.disabled=true);
+  document.getElementById('opt'+q.a).classList.add('correct');
+  if(i===q.a){score++;catStats[q.cat].ok++;}
+  else{document.getElementById('opt'+i).classList.add('wrong');}
+  const ok=i===q.a;
+  document.getElementById('fb').innerHTML=`
+    <div class="feedback ${ok?'ok':'ko'}">
+      <strong>${ok?'Correct !':'Incorrect.'}</strong>${q.exp}
+    </div>
+    <button class="next-btn" onclick="next()">${cur+1<QS.length?'Question suivante →':'Voir mes résultats →'}</button>`;
+}
+
+function next(){answered=false;cur++;renderQ();}
+
+function renderScore(){
+  const p=pct(score,QS.length);
+  const m=mentionInfo(p);
+  const sc=catColor(p);
+  const catRows=CATS.map(c=>{
+    const s=catStats[c];const cp=pct(s.ok,s.total);const col=catColor(cp);
+    return `<div class="cat-row">
+      <span class="cat-row-name">${c}</span>
+      <div class="cat-row-right">
+        <div class="bar-mini"><div class="bar-mini-fill" style="width:${cp}%;background:${col}"></div></div>
+        <span class="cat-row-score" style="color:${col}">${s.ok}/10 — ${cp}%</span>
+      </div>
+    </div>`;
+  }).join('');
+  app.innerHTML=`<div class="card">
+    <div class="score-header">
+      <div class="score-big" style="color:${sc}">${score}<span style="font-size:2rem;color:var(--muted)">/${QS.length}</span></div>
+      <div class="score-sub">${p}% de bonnes réponses</div>
+      <span class="mention ${m.cls}">${m.txt}</span>
+    </div>
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-val" style="color:var(--teal)">${score}</div><div class="stat-lbl">Correctes</div></div>
+      <div class="stat"><div class="stat-val" style="color:var(--red)">${QS.length-score}</div><div class="stat-lbl">Incorrectes</div></div>
+      <div class="stat"><div class="stat-val" style="color:${sc}">${p}%</div><div class="stat-lbl">Score</div></div>
+    </div>
+    <div class="cat-section">
+      <h3>Score par thème</h3>
+      ${catRows}
+    </div>
+    <button class="start-btn" onclick="restart()">Recommencer le quiz →</button>
+  </div>`;
+}
+
+function restart(){
+  cur=0;score=0;answered=false;
+  CATS.forEach(c=>{catStats[c].ok=0});
+  renderIntro();
+}
+
+renderIntro();
+</script>
+</body>
+</html>
